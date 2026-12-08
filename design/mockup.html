@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>VIGIL · 守望 — 竖屏顶部状态条 视觉稿</title>
+<style>
+  :root{
+    /* ---- 色彩 token ---- */
+    --bg-base:#07080A;
+    --bg-raise:#0C0E11;
+    --line-hair:#17191C;
+    --text-primary:#E8ECEF;
+    --text-secondary:#9AA3AA;
+    --text-label:#7A8288;
+    --accent:#22D3EE;
+    --warn:#F5A524;
+    --danger:#FF5A3C;
+    --magenta:#F472B6;
+    --ok:#3DDC97;
+    --track:#14161A;
+    --font-mono:"Cascadia Mono","JetBrains Mono","Consolas",monospace;
+    --font-sans:"HarmonyOS Sans SC","Microsoft YaHei UI","Noto Sans SC",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:#101214;
+    font-family:var(--font-sans);
+    color:var(--text-secondary);
+    padding:32px 0 48px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .doc{width:1440px;margin:0 auto}
+  .caption{
+    font-size:12px;color:#6B737A;letter-spacing:.04em;
+    margin:0 0 10px 24px;display:flex;gap:10px;align-items:baseline;
+  }
+  .caption b{color:#C9D1D6;font-weight:600;letter-spacing:.02em}
+  .caption .tag{
+    font-family:var(--font-mono);font-size:10px;color:#22D3EE;
+    border:1px solid #1B3A40;background:#0A1417;padding:1px 6px;
+  }
+  .gap{height:36px}
+
+  /* ---- 条体 ---- */
+  .strip{
+    position:relative;
+    width:1440px;height:200px;
+    background:var(--bg-base);
+    display:flex;gap:12px;
+    padding:16px 24px;
+    border-top:1px solid #1D2226;
+    overflow:hidden;
+  }
+  /* 四角 L 形刻度 */
+  .strip::before,.strip::after{
+    content:"";position:absolute;width:12px;height:12px;pointer-events:none;
+    border-color:#2A3036;border-style:solid;
+  }
+  .strip::before{top:6px;left:6px;border-width:1px 0 0 1px}
+  .strip::after{bottom:6px;right:6px;border-width:0 1px 1px 0}
+
+  .cell{
+    position:relative;
+    display:flex;flex-direction:column;
+    height:168px;
+    flex:0 0 auto;
+  }
+  /* 单元格之间开槽分隔线 */
+  .cell+.cell{padding-left:12px}
+  .cell+.cell::before{
+    content:"";position:absolute;left:0;top:8px;bottom:8px;
+    width:1px;background:var(--line-hair);
+  }
+
+  .label{
+    font-size:12px;line-height:1;letter-spacing:.09em;
+    color:var(--text-label);font-weight:500;white-space:nowrap;
+  }
+  .label.split{
+    display:flex;justify-content:space-between;align-items:baseline;
+  }
+  .label.split .u{
+    font-family:var(--font-mono);font-size:11px;letter-spacing:0;color:var(--text-secondary);
+  }
+  .value{
+    margin-top:8px;
+    font-family:var(--font-mono);
+    font-size:40px;line-height:.94;font-weight:600;
+    letter-spacing:-.02em;
+    color:var(--text-primary);
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+  }
+  .value .unit{font-size:14px;font-weight:500;color:var(--text-secondary);margin-left:2px;letter-spacing:0}
+  .value.warn{color:var(--warn)}
+  .value.danger{color:var(--danger)}
+
+  .bar{
+    margin-top:10px;height:4px;width:100%;
+    background:var(--track);
+    position:relative;overflow:hidden;
+  }
+  .bar i{
+    position:absolute;left:0;top:0;bottom:0;display:block;
+    background:var(--accent);
+  }
+  .bar i.seg-shared{
+    background:var(--accent);opacity:.38;
+  }
+  .bar.warn i{background:var(--warn)}
+  .bar.danger i{background:var(--danger)}
+
+  .spark{margin-top:8px;height:36px;width:100%;display:block}
+  .spark polyline{fill:none;stroke:var(--accent);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.62}
+  .spark polyline.warn{stroke:var(--warn)}
+  .spark polyline.danger{stroke:var(--danger);opacity:.9}
+  .spark circle{fill:var(--accent)}
+  .spark circle.warn{fill:var(--warn)}
+  .spark circle.danger{fill:var(--danger)}
+
+  .sub{
+    margin-top:auto;padding-top:6px;font-size:11px;line-height:1;color:var(--text-secondary);
+    letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .sub em{font-style:normal;color:var(--text-label);margin:0 3px}
+  .sub .k{color:var(--text-label)}
+
+  /* ---- 时钟 ---- */
+  .cell.clock{width:160px}
+  .cell.clock .time{
+    font-family:var(--font-mono);font-size:44px;line-height:.94;font-weight:600;
+    color:var(--text-primary);font-variant-numeric:tabular-nums;margin-top:8px;letter-spacing:-.02em;
+  }
+  .cell.clock .time s{color:var(--accent);text-decoration:none;opacity:.85}
+  .cell.clock .date{margin-top:10px;font-size:11px;color:var(--text-secondary);letter-spacing:.04em}
+  .cell.clock .host{
+    margin-top:auto;font-size:10px;color:var(--text-label);
+    font-family:var(--font-mono);letter-spacing:.14em;text-transform:uppercase;
+  }
+  .cell.clock .host b{color:#7E8890;font-weight:500}
+
+  /* ---- 各指标宽度（P0 默认 7 块：160 + 140×5 + 460 + 6×12 + 48 = 1440） ---- */
+  .w140{width:140px}
+  .w124{width:124px}
+  .w112{width:112px}
+  .cell.proc{flex:1 1 auto;min-width:300px}
+
+  /* ---- 进程表 ---- */
+  .rows{margin-top:9px;display:flex;flex-direction:column}
+  .row{
+    display:grid;grid-template-columns:1fr 66px 44px;
+    align-items:center;height:22px;
+    font-size:12px;line-height:1;
+    font-family:var(--font-mono);font-variant-numeric:tabular-nums;
+    color:#C2CAD0;
+  }
+  .row .nm{
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-family:var(--font-sans);color:#B6BEC4;
+  }
+  .row .nm .cnt{font-family:var(--font-mono);font-size:10px;color:var(--text-label);margin-left:4px}
+  .row .mem{text-align:right;color:var(--text-secondary)}
+  .row .cpu{text-align:right;color:var(--text-label)}
+  .row.hot .nm{color:var(--text-primary)}
+  .row.hot .mem{color:var(--warn)}
+  .rows .hdr{
+    display:grid;grid-template-columns:1fr 66px 44px;
+    font-size:10px;letter-spacing:.10em;color:var(--text-label);height:16px;
+    font-family:var(--font-sans);
+  }
+  .rows .hdr span:nth-child(2),.rows .hdr span:nth-child(3){text-align:right}
+
+  /* ---- 变体 B：极简 ---- */
+  .strip.b{padding:20px 28px}
+  .strip.b .cell.clock{width:196px}
+  .strip.b .cell{height:160px}
+  .strip.b .value{font-size:56px}
+  .strip.b .value .unit{font-size:16px}
+  .strip.b .spark{height:40px}
+  .strip.b .w260{width:262px}
+  .strip.b .cell+.cell{padding-left:16px}
+
+  /* ---- 变体 C：数字流 ---- */
+  .strip.c{align-items:center;padding:0 28px}
+  .stream{display:flex;align-items:baseline;gap:26px;width:100%}
+  .stream .item{display:flex;align-items:baseline;gap:8px}
+  .stream .tag{
+    font-size:10px;letter-spacing:.16em;color:var(--text-label);
+    text-transform:uppercase;writing-mode:horizontal-tb;
+  }
+  .stream .num{
+    font-family:var(--font-mono);font-size:52px;font-weight:600;line-height:1;
+    color:var(--text-primary);font-variant-numeric:tabular-nums;letter-spacing:-.03em;
+  }
+  .stream .num small{font-size:15px;color:var(--text-secondary);font-weight:500;letter-spacing:0}
+  .stream .num.warn{color:var(--warn)}
+  .stream .num.danger{color:var(--danger)}
+  .stream .sep{width:1px;height:44px;background:var(--line-hair);align-self:center}
+  .stream .right{margin-left:auto;text-align:right}
+  .stream .right .t{
+    font-family:var(--font-mono);font-size:34px;color:var(--text-primary);
+    font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1;
+  }
+  .stream .right .d{font-size:10px;color:var(--text-label);margin-top:6px;letter-spacing:.1em}
+
+  /* ---- 状态图例 ---- */
+  .legend{display:flex;gap:48px;padding:0 24px;align-items:center}
+  .legend .chip{display:flex;align-items:center;gap:10px;font-size:11px;color:#8A9299}
+  .legend .dot{width:8px;height:8px;display:block}
+  .legend .k{font-family:var(--font-mono);font-size:16px;font-variant-numeric:tabular-nums;color:var(--text-primary)}
+</style>
+</head>
+<body>
+<div class="doc">
+
+  <div class="caption"><b>A · 全量版（P0 默认 7 块）</b><span class="tag">DEFAULT</span>时钟 + 5 核心指标 + 聚合 Top5 进程（接入外部温度桥后自动展开 TEMP 块；32 核热力图在 CPU hover 独立浮层）</div>
+  <div class="strip" id="strip-a">
+    <div class="cell clock">
+      <div class="label">LOCAL</div>
+      <div class="time">14<s>:</s>32</div>
+      <div class="date">2026-12-03 周三</div>
+      <div class="host"><b>THALATTA</b> · UP 3d 04h</div>
+    </div>
+
+    <div class="cell w140">
+      <div class="label">CPU</div>
+      <div class="value">42.7<span class="unit">%</span></div>
+      <div class="bar"><i style="width:42.7%"></i></div>
+      <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" data-series="cpu" data-scale="pct"></svg>
+      <div class="sub">3.9GHz<em>·</em><span class="k">U</span> 61<span class="k">%</span></div>
+    </div>
+
+    <div class="cell w140">
+      <div class="label">MEM</div>
+      <div class="value">58.0<span class="unit">%</span></div>
+      <!-- 两段式提交压力条：已提交 29.1/38.6 GB = 75.4%（其中私有提交 21.2/38.6 = 54.9% 亮色 + 共享/系统 20.5% 暗色） -->
+      <div class="bar"><i class="seg-shared" style="width:75.4%"></i><i style="width:54.9%"></i></div>
+      <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" data-series="mem" data-scale="pct"></svg>
+      <div class="sub">18.5/32GB<em>·</em>提交 29.1</div>
+    </div>
+
+    <div class="cell w140">
+      <div class="label">GPU 3D</div>
+      <div class="value danger">97<span class="unit">%</span></div>
+      <div class="bar danger"><i style="width:97%"></i></div>
+      <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" data-series="gpu" data-scale="pct" data-state="danger"></svg>
+      <div class="sub">8.4/16GB<em>·</em>62°C</div>
+    </div>
+
+    <div class="cell w140">
+      <div class="label split"><span>NET</span><span class="u">MB/s</span></div>
+      <div class="value">12.4</div>
+      <div class="bar"><i style="width:33%"></i></div>
+      <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" data-series="net" data-scale="rate"></svg>
+      <div class="sub">↑ 1.2MB/s<em>·</em>宽带 33<span class="k">%</span></div>
+    </div>
+
+    <div class="cell w140">
+      <div class="label">DISK</div>
+      <div class="value">34<span class="unit">%</span></div>
+      <div class="bar"><i style="width:34%"></i></div>
+      <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" data-series="disk" data-scale="pct"></svg>
+      <div class="sub">128.5MB/s<em>·</em>Q 0.4</div>
+    </div>
+
+    <div class="cell proc">
+      <div class="label">PROCESSES<em style="font-style:normal;color:var(--text-label);margin-left:8px;letter-spacing:0">按名聚合 · 私有工作集</em></div>
+      <div class="rows">
+        <div class="hdr"><span>NAME</span><span>MEM</span><span>CPU</span></div>
+        <div class="row hot"><span class="nm">Code<span class="cnt">(12)</span></span><span class="mem">3.2GB</span><span class="cpu">12%</span></div>
+        <div class="row"><span class="nm">chrome<span class="cnt">(18)</span></span><span class="mem">1.8GB</span><span class="cpu">6%</span></div>
+        <div class="row"><span class="nm">python<span class="cnt">(2)</span></span><span class="mem">980MB</span><span class="cpu">24%</span></div>
+        <div class="row"><span class="nm">msedgewebview2<span class="cnt">(9)</span></span><span class="mem">412MB</span><span class="cpu">1%</span></div>
+        <div class="row"><span class="nm">explorer</span><span class="mem">220MB</span><span class="cpu">0%</span></div>
+      </div>
+      <div class="sub">私有WS 9.6GB<em>·</em>已用 18.5GB<em>·</em>提交 29.1GB</div>
+    </div>
+  </div>
+
+  <div class="gap"></div>
+
+  <div class="caption"><b>B · 极简版</b><span class="tag">CALM</span>只留最能驱动决策的四项，留白占 35%</div>
+  <div class="strip b">
+    <div class="cell clock">
+      <div class="label">LOCAL</div>
+      <div class="time">14<s>:</s>32</div>
+      <div class="date">2026-12-03 周三</div>
+      <div class="host"><b>THALATTA</b> · UP 3d 04h</div>
+    </div>
+    <div class="cell w260">
+      <div class="label">CPU</div>
+      <div class="value">42.7<span class="unit">%</span></div>
+      <div class="bar"><i style="width:42.7%"></i></div>
+      <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" data-series="cpu" data-scale="pct"></svg>
+      <div class="sub">3.9GHz<em>·</em>U 61<span class="k">%</span></div>
+    </div>
+    <div class="cell w260">
+      <div class="label">MEM</div>
+      <div class="value">58.0<span class="unit">%</span></div>
+      <div class="bar"><i class="seg-shared" style="width:75.4%"></i><i style="width:54.9%"></i></div>
+      <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" data-series="mem" data-scale="pct"></svg>
+      <div class="sub">18.5/32GB<em>·</em>提交 29.1</div>
+    </div>
+    <div class="cell w260">
+      <div class="label">GPU 3D</div>
+      <div class="value danger">97<span class="unit">%</span></div>
+      <div class="bar danger"><i style="width:97%"></i></div>
+      <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" data-series="gpu" data-scale="pct" data-state="danger"></svg>
+      <div class="sub">8.4/16GB<em>·</em>62°C<em>·</em>118W</div>
+    </div>
+    <div class="cell proc">
+      <div class="label">TOP 3</div>
+      <div class="rows">
+        <div class="row hot"><span class="nm">Code<span class="cnt">(12)</span></span><span class="mem">3.2GB</span><span class="cpu">12%</span></div>
+        <div class="row"><span class="nm">chrome<span class="cnt">(18)</span></span><span class="mem">1.8GB</span><span class="cpu">6%</span></div>
+        <div class="row"><span class="nm">python<span class="cnt">(2)</span></span><span class="mem">980MB</span><span class="cpu">24%</span></div>
+      </div>
+      <div class="sub">私有WS 9.6GB</div>
+    </div>
+  </div>
+
+  <div class="gap"></div>
+
+  <div class="caption"><b>C · 数字流版</b><span class="tag">AMBIENT</span>不分区，纯一排大数字，适合"余光扫一眼"</div>
+  <div class="strip c">
+    <div class="stream">
+      <div class="item"><span class="tag">CPU</span><span class="num">42.7<small>%</small></span></div>
+      <div class="sep"></div>
+      <div class="item"><span class="tag">MEM</span><span class="num">58.0<small>%</small></span></div>
+      <div class="sep"></div>
+      <div class="item"><span class="tag">GPU</span><span class="num danger">97<small>%</small></span></div>
+      <div class="sep"></div>
+      <div class="item"><span class="tag">NET</span><span class="num">12.4<small>MB/s</small></span></div>
+      <div class="sep"></div>
+      <div class="item"><span class="tag">DISK</span><span class="num">34<small>%</small></span></div>
+      <div class="right">
+        <div class="t">14:32</div>
+        <div class="d">THALATTA · 3d 04h</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="gap"></div>
+
+  <div class="caption"><b>状态语义</b><span class="tag">SEMANTIC</span>颜色只在越界时出现，正常态一律近白</div>
+  <div class="strip" style="height:112px;padding:22px 24px;align-items:center">
+    <div class="legend">
+      <div class="chip"><span class="dot" style="background:#22D3EE"></span>正常 <span class="k">42.7%</span></div>
+      <div class="chip"><span class="dot" style="background:#F5A524"></span>警告（按指标阈值） <span class="k">84.0%</span></div>
+      <div class="chip"><span class="dot" style="background:#FF5A3C"></span>危险（朱红 #FF5A3C） <span class="k">97.2%</span></div>
+      <div class="chip"><span class="dot" style="background:#7A8288"></span>STALE 15s <span class="k">--</span></div>
+      <div class="chip" style="color:#7A8288;margin-left:auto;font-size:10px;letter-spacing:.1em">APPBAR DEFAULT · 1 HZ HARD-CUT · NO TEXT GLOW · 1PX HAIRLINES</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // 用确定性伪随机生成"看起来真实"的火花线，避免手写坐标
+  const series = {
+    cpu:  [18,22,20,26,31,28,35,33,30,38,42,40,36,39,44,41,38,43,47,44,40,42,45,43,39,41,44,42,38,40,43,41,42,40,43,42,44,41,43,42,45,42,44,43,42,45,43,42,44,43,42,44,43,42,44,43,42,44,43,42.7],
+    mem:  [52,52,53,53,54,54,55,55,55,56,56,57,57,57,58,58,58,57,57,58,58,58,59,59,59,58,58,58,58,59,59,58,58,57,57,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58,58],
+    gpu:  [12,10,8,6,5,4,6,9,14,22,35,48,55,61,66,70,74,78,82,85,88,90,92,94,95,96,97,97,96,95,96,97,98,97,96,95,96,97,97,98,97,96,97,98,97,96,97,97,98,97,96,97,98,97,96,97,97,98,97,97],
+    net:  [2,3,4,3,2,2,3,5,8,12,18,22,26,24,20,18,22,28,34,38,32,26,22,18,14,12,10,8,6,5,4,3,3,4,5,7,9,12,16,20,18,15,12,10,8,7,6,5,4,3,4,5,7,9,11,12,13,12,12,12.4],
+    disk: [4,8,6,3,2,5,12,18,22,16,10,7,5,4,6,9,14,20,26,30,24,18,14,10,8,6,5,7,11,15,19,23,20,16,12,9,7,6,8,12,16,20,24,28,26,22,18,14,10,8,9,12,16,20,24,28,30,32,33,34],
+    temp: [58,58,59,59,60,60,61,61,62,62,63,63,64,64,65,65,66,66,67,67,68,68,69,69,70,70,71,71,72,72,73,73,74,74,75,75,76,76,77,77,78,78,79,79,79,80,80,81,81,82,82,82,83,83,83,84,84,84,84,84]
+  };
+
+  function build(svg){
+    const key = svg.dataset.series;
+    const state = svg.dataset.state || '';
+    const scale = svg.dataset.scale || 'pct';
+    const data = series[key];
+    const W=100, H=40, pad=3;
+    // 统一 Y 轴缩放规则：百分比固定 0..100，温度固定 30..100，速率带地板动态上限
+    let min = 0, max = 100;
+    if (scale === 'temp') {
+      min = 30; max = 100;
+    } else if (scale === 'rate') {
+      min = 0; max = Math.max(1, Math.max(...data) * 1.2);
+    }
+    const span=(max-min)||1;
+    const pts = data.map((v,i)=>{
+      const clamped = Math.max(min, Math.min(max, v));
+      const x = (i/(data.length-1))*W;
+      const y = H - pad - ((clamped-min)/span)*(H-pad*2);
+      return [x.toFixed(2), y.toFixed(2)];
+    });
+    const ns='http://www.w3.org/2000/svg';
+    const pl=document.createElementNS(ns,'polyline');
+    pl.setAttribute('points', pts.map(p=>p.join(',')).join(' '));
+    if(state) pl.setAttribute('class', state);
+    svg.appendChild(pl);
+    const [lx,ly]=pts[pts.length-1];
+    const c=document.createElementNS(ns,'circle');
+    c.setAttribute('cx',lx);c.setAttribute('cy',ly);c.setAttribute('r','1.6');
+    if(state) c.setAttribute('class', state);
+    svg.appendChild(c);
+  }
+  document.querySelectorAll('svg.spark').forEach(build);
+</script>
+</body>
+</html>

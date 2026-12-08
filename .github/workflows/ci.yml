@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-test:
+    name: Windows x64 (fmt, clippy, test, release)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Run Clippy
+        run: cargo clippy -- -D warnings
+
+      - name: Run test suite
+        run: cargo test
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Verify binary size, compute SHA256, and package portable zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path $PWD 'target\release\vigil.exe'
+          if (-not (Test-Path -LiteralPath $exe)) {
+            throw "Release binary missing: $exe"
+          }
+          $sizeMB = (Get-Item -LiteralPath $exe).Length / 1MB
+          Write-Host ("Release vigil.exe size: {0:F2} MB" -f $sizeMB)
+          if ($sizeMB -gt 10.0) {
+            throw ("vigil.exe exceeds 10 MB size budget ({0:F2} MB)" -f $sizeMB)
+          }
+
+          $distDir = Join-Path $PWD 'dist'
+          $stageDir = Join-Path $distDir 'stage'
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+          Copy-Item -LiteralPath $exe -Destination (Join-Path $stageDir 'vigil.exe') -Force
+
+          $hash = (Get-FileHash -LiteralPath (Join-Path $stageDir 'vigil.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  vigil.exe" | Set-Content -LiteralPath (Join-Path $stageDir 'SHA256SUMS.txt') -Encoding Ascii
+          "$hash  vigil.exe" | Set-Content -LiteralPath (Join-Path $distDir 'SHA256SUMS.txt') -Encoding Ascii
+          Write-Host "SHA256: $hash  vigil.exe"
+
+          $zipPath = Join-Path $distDir 'vigil-v0.0.1-win-x64.zip'
+          if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+          Compress-Archive -Path (Join-Path $stageDir 'vigil.exe'), (Join-Path $stageDir 'SHA256SUMS.txt') -DestinationPath $zipPath
+          Remove-Item -LiteralPath $stageDir -Recurse -Force
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vigil-win-x64
+          path: |
+            target/release/vigil.exe
+            dist/SHA256SUMS.txt
+            dist/vigil-v0.0.1-win-x64.zip
+          if-no-files-found: error
